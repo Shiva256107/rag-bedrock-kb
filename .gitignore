@@ -1,0 +1,11 @@
+# Ignore secrets
+.env
+
+# Ignore key files
+*.pem
+
+# Python cache
+__pycache__/
+
+# OS files
+.DS_Store
