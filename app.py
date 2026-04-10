@@ -1,4 +1,5 @@
 import os
+import time
 import streamlit as st
 import boto3
 from dotenv import load_dotenv
@@ -6,40 +7,54 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # ---------- CONFIG ----------
-st.set_page_config(page_title="KB Chat", page_icon="💬", layout="centered")
+st.set_page_config(page_title="Enterprise KB Chat", page_icon="💬", layout="wide")
 
 region = os.getenv("AWS_REGION", "eu-north-1")
-knowledge_base_id = 'VRCJS9JLQ0'
-
-# ✅ FIXED MODEL ARN (IMPORTANT)
+knowledge_base_id = "VRCJS9JLQ0"
 model_arn = "arn:aws:bedrock:eu-north-1::foundation-model/amazon.nova-lite-v1:0"
 
 # ---------- SIDEBAR ----------
 with st.sidebar:
     st.title("⚙️ Settings")
-    st.info(f"Region: {region}")
+    st.markdown("### 🔗 System Info")
+    st.write(f"Region: {region}")
     st.success("Knowledge Base Connected ✅")
 
+    st.markdown("---")
+    if st.button("🧹 Clear Chat"):
+        st.session_state.history = []
+
 # ---------- TITLE ----------
-st.title("💬 Enterprise Knowledge Assistant")
-st.caption("Ask questions from your documents (RAG powered)")
+st.title("🤖 Enterprise AI Assistant")
+st.caption("Ask questions from your internal documents (RAG powered)")
+st.markdown("### 🧠 Ask anything from your company documents")
 
 # ---------- SESSION ----------
 if "history" not in st.session_state:
     st.session_state.history = []
 
 # ---------- INPUT ----------
-question = st.text_input("💡 Enter your question")
+col1, col2 = st.columns([5, 1])
 
-if st.button("Ask 🚀"):
+with col1:
+    question = st.text_input(
+        "💡 Ask your question...",
+        placeholder="e.g., What is leave policy?"
+    )
+
+with col2:
+    ask = st.button("Ask 🚀")
+
+# ---------- PROCESS ----------
+if ask:
     if not question.strip():
         st.warning("Please enter a question.")
     else:
         try:
-            client = boto3.client(
-                "bedrock-agent-runtime",
-                region_name=region
-            )
+            client = boto3.client("bedrock-agent-runtime", region_name=region)
+
+            # ⏱️ START TIMER
+            start_time = time.time()
 
             with st.spinner("🤖 Thinking..."):
                 response = client.retrieve_and_generate(
@@ -53,26 +68,56 @@ if st.button("Ask 🚀"):
                     },
                 )
 
+            # ⏱️ END TIMER
+            end_time = time.time()
+            response_time = round(end_time - start_time, 2)
+
             answer = response["output"]["text"]
 
             # Save chat
             st.session_state.history.append(("user", question))
-            st.session_state.history.append(("bot", answer))
+            st.session_state.history.append(("bot", answer, response_time))
 
         except Exception as e:
             st.error(f"Error: {str(e)}")
 
 # ---------- CHAT DISPLAY ----------
-st.markdown("### 💬 Conversation")
+st.markdown("## 💬 Conversation")
 
-for role, msg in st.session_state.history:
-    if role == "user":
+for item in st.session_state.history:
+    if item[0] == "user":
         st.markdown(
-            f"<div style='background:#262730;padding:10px;border-radius:10px;margin-bottom:5px'>🧑 <b>You:</b> {msg}</div>",
+            f"""
+            <div style="
+                background:#262730;
+                padding:12px;
+                border-radius:10px;
+                margin-bottom:8px;
+                text-align:right;
+            ">
+            🧑 {item[1]}
+            </div>
+            """,
             unsafe_allow_html=True
         )
     else:
         st.markdown(
-            f"<div style='background:#1E3A5F;padding:10px;border-radius:10px;margin-bottom:10px'>🤖 <b>Bot:</b> {msg}</div>",
+            f"""
+            <div style="
+                background:#1E3A5F;
+                padding:12px;
+                border-radius:10px;
+                margin-bottom:5px;
+            ">
+            🤖 {item[1]}
+            </div>
+            <div style="font-size:12px;color:gray;margin-bottom:10px;">
+            ⏱️ Response time: {item[2]} seconds
+            </div>
+            """,
             unsafe_allow_html=True
         )
+
+# ---------- FOOTER ----------
+st.markdown("---")
+st.markdown("🚀 Built with Amazon Bedrock | RAG System")
